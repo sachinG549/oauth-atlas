@@ -1,0 +1,728 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "slug": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]+$"
+    },
+    "appName": {
+      "type": "string",
+      "minLength": 1
+    },
+    "website": {
+      "type": "string",
+      "format": "uri"
+    },
+    "developerPortal": {
+      "type": "string",
+      "format": "uri"
+    },
+    "category": {
+      "type": "string",
+      "minLength": 1
+    },
+    "authType": {
+      "type": "string",
+      "minLength": 1,
+      "description": "e.g. 'OAuth 2.0 authorization code', 'OAuth 2.0 with PKCE'"
+    },
+    "summary": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Two or three plain sentences: what it takes and the main catch"
+    },
+    "difficulty": {
+      "type": "object",
+      "properties": {
+        "score": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5
+        },
+        "rationale": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "score",
+        "rationale"
+      ],
+      "additionalProperties": false
+    },
+    "time": {
+      "type": "object",
+      "properties": {
+        "toFirstConnection": {
+          "type": "object",
+          "properties": {
+            "min": {
+              "type": "number",
+              "minimum": 0
+            },
+            "max": {
+              "type": "number",
+              "minimum": 0
+            },
+            "unit": {
+              "type": "string",
+              "enum": [
+                "minutes",
+                "hours",
+                "days",
+                "weeks",
+                "months"
+              ]
+            }
+          },
+          "required": [
+            "min",
+            "max",
+            "unit"
+          ],
+          "additionalProperties": false,
+          "description": "Hands-on time until you can connect your own account"
+        },
+        "humanEffort": {
+          "type": "object",
+          "properties": {
+            "min": {
+              "type": "number",
+              "minimum": 0
+            },
+            "max": {
+              "type": "number",
+              "minimum": 0
+            },
+            "unit": {
+              "type": "string",
+              "enum": [
+                "minutes",
+                "hours",
+                "days",
+                "weeks",
+                "months"
+              ]
+            }
+          },
+          "required": [
+            "min",
+            "max",
+            "unit"
+          ],
+          "additionalProperties": false,
+          "description": "Total hands-on work for you to reach production, excluding waiting"
+        },
+        "calendarToProduction": {
+          "type": "object",
+          "properties": {
+            "min": {
+              "type": "number",
+              "minimum": 0
+            },
+            "max": {
+              "type": "number",
+              "minimum": 0
+            },
+            "unit": {
+              "type": "string",
+              "enum": [
+                "minutes",
+                "hours",
+                "days",
+                "weeks",
+                "months"
+              ]
+            }
+          },
+          "required": [
+            "min",
+            "max",
+            "unit"
+          ],
+          "additionalProperties": false,
+          "description": "Elapsed time to production, including review waits"
+        },
+        "approvalWait": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "min": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "max": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "unit": {
+                  "type": "string",
+                  "enum": [
+                    "minutes",
+                    "hours",
+                    "days",
+                    "weeks",
+                    "months"
+                  ]
+                }
+              },
+              "required": [
+                "min",
+                "max",
+                "unit"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Typical review wait, or null when there is no review"
+        },
+        "confidence": {
+          "type": "string",
+          "enum": [
+            "high",
+            "medium",
+            "low"
+          ]
+        },
+        "notes": {
+          "type": "string",
+          "minLength": 1
+        },
+        "basis": {
+          "type": "object",
+          "properties": {
+            "level": {
+              "type": "string",
+              "enum": [
+                "tested",
+                "probed",
+                "sourced",
+                "reported",
+                "inferred"
+              ]
+            },
+            "sourceIds": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Ids from `sources`. Required for sourced and reported."
+            },
+            "note": {
+              "description": "Optional caveat, e.g. what exactly was tested",
+              "type": "string"
+            }
+          },
+          "required": [
+            "level",
+            "sourceIds"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "toFirstConnection",
+        "humanEffort",
+        "calendarToProduction",
+        "approvalWait",
+        "confidence",
+        "notes",
+        "basis"
+      ],
+      "additionalProperties": false
+    },
+    "stages": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "goal": {
+            "type": "string",
+            "minLength": 1,
+            "description": "What you have when this stage is done"
+          },
+          "steps": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "detail": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "actor": {
+                  "type": "string",
+                  "enum": [
+                    "agent",
+                    "agent_prepares",
+                    "human"
+                  ]
+                },
+                "url": {
+                  "description": "Where to do it, if there is a stable page",
+                  "type": "string",
+                  "format": "uri"
+                },
+                "basis": {
+                  "type": "object",
+                  "properties": {
+                    "level": {
+                      "type": "string",
+                      "enum": [
+                        "tested",
+                        "probed",
+                        "sourced",
+                        "reported",
+                        "inferred"
+                      ]
+                    },
+                    "sourceIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "Ids from `sources`. Required for sourced and reported."
+                    },
+                    "note": {
+                      "description": "Optional caveat, e.g. what exactly was tested",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "level",
+                    "sourceIds"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "title",
+                "detail",
+                "actor",
+                "basis"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "name",
+          "goal",
+          "steps"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "requirements": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "item": {
+            "type": "string",
+            "minLength": 1
+          },
+          "appliesWhen": {
+            "type": "string",
+            "enum": [
+              "always",
+              "production",
+              "public_listing",
+              "sensitive_scopes",
+              "conditional"
+            ]
+          },
+          "detail": {
+            "type": "string",
+            "minLength": 1
+          },
+          "basis": {
+            "type": "object",
+            "properties": {
+              "level": {
+                "type": "string",
+                "enum": [
+                  "tested",
+                  "probed",
+                  "sourced",
+                  "reported",
+                  "inferred"
+                ]
+              },
+              "sourceIds": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Ids from `sources`. Required for sourced and reported."
+              },
+              "note": {
+                "description": "Optional caveat, e.g. what exactly was tested",
+                "type": "string"
+              }
+            },
+            "required": [
+              "level",
+              "sourceIds"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "item",
+          "appliesWhen",
+          "detail",
+          "basis"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "scopes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "scope": {
+            "type": "string",
+            "minLength": 1
+          },
+          "tier": {
+            "type": "string",
+            "enum": [
+              "basic",
+              "sensitive",
+              "restricted",
+              "special"
+            ]
+          },
+          "triggersReview": {
+            "type": "boolean"
+          },
+          "detail": {
+            "type": "string",
+            "minLength": 1
+          },
+          "basis": {
+            "type": "object",
+            "properties": {
+              "level": {
+                "type": "string",
+                "enum": [
+                  "tested",
+                  "probed",
+                  "sourced",
+                  "reported",
+                  "inferred"
+                ]
+              },
+              "sourceIds": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Ids from `sources`. Required for sourced and reported."
+              },
+              "note": {
+                "description": "Optional caveat, e.g. what exactly was tested",
+                "type": "string"
+              }
+            },
+            "required": [
+              "level",
+              "sourceIds"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "scope",
+          "tier",
+          "triggersReview",
+          "detail",
+          "basis"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "nuances": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "detail": {
+            "type": "string",
+            "minLength": 1
+          },
+          "basis": {
+            "type": "object",
+            "properties": {
+              "level": {
+                "type": "string",
+                "enum": [
+                  "tested",
+                  "probed",
+                  "sourced",
+                  "reported",
+                  "inferred"
+                ]
+              },
+              "sourceIds": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Ids from `sources`. Required for sourced and reported."
+              },
+              "note": {
+                "description": "Optional caveat, e.g. what exactly was tested",
+                "type": "string"
+              }
+            },
+            "required": [
+              "level",
+              "sourceIds"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "title",
+          "detail",
+          "basis"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "blockers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "problem": {
+            "type": "string",
+            "minLength": 1
+          },
+          "symptom": {
+            "type": "string",
+            "minLength": 1,
+            "description": "What the developer sees"
+          },
+          "fix": {
+            "type": "string",
+            "minLength": 1,
+            "description": "What to do next"
+          },
+          "basis": {
+            "type": "object",
+            "properties": {
+              "level": {
+                "type": "string",
+                "enum": [
+                  "tested",
+                  "probed",
+                  "sourced",
+                  "reported",
+                  "inferred"
+                ]
+              },
+              "sourceIds": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Ids from `sources`. Required for sourced and reported."
+              },
+              "note": {
+                "description": "Optional caveat, e.g. what exactly was tested",
+                "type": "string"
+              }
+            },
+            "required": [
+              "level",
+              "sourceIds"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "problem",
+          "symptom",
+          "fix",
+          "basis"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "composio": {
+      "type": "object",
+      "properties": {
+        "managedAuth": {
+          "type": "string",
+          "enum": [
+            "yes",
+            "no",
+            "partial",
+            "unknown"
+          ]
+        },
+        "detail": {
+          "type": "string",
+          "minLength": 1
+        },
+        "whenToUseOwnApp": {
+          "type": "string",
+          "minLength": 1
+        },
+        "basis": {
+          "type": "object",
+          "properties": {
+            "level": {
+              "type": "string",
+              "enum": [
+                "tested",
+                "probed",
+                "sourced",
+                "reported",
+                "inferred"
+              ]
+            },
+            "sourceIds": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Ids from `sources`. Required for sourced and reported."
+            },
+            "note": {
+              "description": "Optional caveat, e.g. what exactly was tested",
+              "type": "string"
+            }
+          },
+          "required": [
+            "level",
+            "sourceIds"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "managedAuth",
+        "detail",
+        "whenToUseOwnApp",
+        "basis"
+      ],
+      "additionalProperties": false
+    },
+    "uncertain": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Open questions we could not settle"
+    },
+    "sources": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Short id, unique within the guide, e.g. 's1'"
+          },
+          "url": {
+            "type": "string",
+            "format": "uri"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "publisher": {
+            "type": "string",
+            "description": "Who wrote it, e.g. 'Google (official)' or 'Stack Overflow'"
+          }
+        },
+        "required": [
+          "id",
+          "url",
+          "title",
+          "publisher"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "meta": {
+      "type": "object",
+      "properties": {
+        "origin": {
+          "type": "string",
+          "enum": [
+            "curated",
+            "generated"
+          ]
+        },
+        "lastVerified": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "model": {
+          "type": "string"
+        },
+        "generatedAt": {
+          "type": "string"
+        },
+        "reviewNotes": {
+          "description": "For curated guides: what a human checked or corrected",
+          "type": "string"
+        }
+      },
+      "required": [
+        "origin",
+        "lastVerified"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "slug",
+    "appName",
+    "website",
+    "developerPortal",
+    "category",
+    "authType",
+    "summary",
+    "difficulty",
+    "time",
+    "stages",
+    "requirements",
+    "scopes",
+    "nuances",
+    "blockers",
+    "composio",
+    "uncertain",
+    "sources",
+    "meta"
+  ],
+  "additionalProperties": false
+}

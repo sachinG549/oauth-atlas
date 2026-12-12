@@ -1,0 +1,453 @@
+{
+  "slug": "meta",
+  "appName": "Meta (Facebook & Instagram)",
+  "website": "https://www.meta.com",
+  "developerPortal": "https://developers.facebook.com/apps/",
+  "category": "Social media",
+  "authType": "OAuth 2.0 authorization code (Facebook Login / Facebook Login for Business via facebook.com dialog; Business Login for Instagram via instagram.com/oauth/authorize). No refresh tokens: long-lived tokens are exchanged or refreshed instead.",
+  "summary": "Creating a Meta app is self-serve and you can connect your own Facebook Page or Instagram professional account within an hour, because people with a role on the app get Standard Access to every permission without review. To let anyone else connect, every permission an agent needs (pages_manage_posts, instagram_business_content_publish and so on) needs Advanced Access, which means Business Verification of a legal entity, a per-permission App Review with screencasts and a reviewer test path, a logged successful API call per permission, and an annual Data Use Checkup. In 2026 reviews are reportedly taking 1 to 3 weeks and rejections for vague use cases or missing screencasts are common.",
+  "difficulty": {
+    "score": 4,
+    "rationale": "Rubric level 4 (Hard): production needs a formal, permission-by-permission App Review with written justifications and screencasts, plus Business Verification with legal documents; expect weeks. It borders on 5 because Business Verification requires a registered business and the Data Use Checkup recurs every year, but there is no paid third-party security assessment, no partner-only gate for the Pages and Instagram publishing permissions, and Meta retired the separate Tech Provider Access Verification in October 2026, so most well-prepared apps do get approved."
+  },
+  "time": {
+    "toFirstConnection": { "min": 30, "max": 90, "unit": "minutes" },
+    "humanEffort": { "min": 8, "max": 24, "unit": "hours" },
+    "calendarToProduction": { "min": 2, "max": 8, "unit": "weeks" },
+    "approvalWait": { "min": 1, "max": 4, "unit": "weeks" },
+    "confidence": "medium",
+    "notes": "First connection: create app, add a use case, set redirect URI, log in with your own (admin) account in Development mode with Standard Access; no review needed. Human effort covers privacy policy/data deletion URLs, an app icon, gathering Business Verification documents, recording one screencast per permission, writing a unique use-case description per permission, reviewer test instructions, data handling questions, and usually one resubmission. Calendar time stacks Business Verification (Meta says about 2 business days and up to 14 business days; reports of longer stalls) and App Review. Meta's submission guide says to expect a decision within about a week, its App Review FAQ says the whole process may take several weeks, and a 2026 third-party report says reviews grew from 1-3 days (2025) to 17-19 days (May 2026) with Meta warning of up to 20 days. A rejection and resubmission adds another review cycle.",
+    "basis": {
+      "level": "reported",
+      "sourceIds": ["s1", "s17", "s19", "s20", "s21"],
+      "note": "Meta's own pages give 'within a week' and 'up to several weeks'; the 2026 ranges come from third-party reports. Hands-on effort is inferred."
+    }
+  },
+  "stages": [
+    {
+      "name": "Developer account and app",
+      "goal": "A Meta app in Development mode with an App ID and App Secret and the right use cases attached.",
+      "steps": [
+        {
+          "title": "Register as a Meta developer",
+          "detail": "Sign in to developers.facebook.com with a personal Facebook account and register as a developer (accept the Platform Terms, verify phone/email). The account must be a real person; 2FA is typical.",
+          "actor": "human",
+          "url": "https://developers.facebook.com/",
+          "basis": { "level": "sourced", "sourceIds": ["s14"], "note": "The create-an-app page says you must first register as a developer." }
+        },
+        {
+          "title": "Create the app and pick use cases",
+          "detail": "Go to developers.facebook.com/apps/creation/. Screens: App details (app name, contact email) -> Use cases (pick e.g. 'Manage everything on your Page' for Pages, and the Instagram API use case; incompatible use cases are greyed out, Facebook Login for Business may be added automatically) -> Business (connect a verified or unverified business portfolio, create one, or skip for now) -> Requirements -> Overview -> Go to dashboard. Avoid putting Meta/Facebook/Instagram trademarks in the app name or icon.",
+          "actor": "agent_prepares",
+          "url": "https://developers.facebook.com/apps/creation/",
+          "basis": { "level": "sourced", "sourceIds": ["s14", "s1"] }
+        },
+        {
+          "title": "Copy App ID and App Secret",
+          "detail": "After creation the app has an App ID (client_id) and App Secret (client_secret). They are shown under App settings > Basic in the dashboard; the secret is revealed after re-entering your password.",
+          "actor": "human",
+          "basis": { "level": "inferred", "sourceIds": ["s14"], "note": "Meta's page confirms you get an App ID and Secret but does not name the screen; App settings > Basic is from general familiarity with the dashboard." }
+        },
+        {
+          "title": "Fill App settings > Basic",
+          "detail": "Add a 1024x1024 app icon, Privacy Policy URL (shown to users at login), App Purpose ('Yourself or your own business' vs 'Clients'), App Category, and a primary contact email that receives review notices. A data deletion instructions URL or callback is also expected for Live apps.",
+          "actor": "agent_prepares",
+          "basis": { "level": "sourced", "sourceIds": ["s1"], "note": "Data deletion URL requirement is from general Meta practice, not re-verified on a page read for this guide." }
+        }
+      ]
+    },
+    {
+      "name": "Configure login and connect your own account",
+      "goal": "Your own Page or Instagram professional account connected through OAuth, using Standard Access in Development mode.",
+      "steps": [
+        {
+          "title": "Set the redirect URI",
+          "detail": "For Facebook Login (for Business), add your callback under the login product's settings as a Valid OAuth Redirect URI; for Business Login for Instagram, add it under Instagram > API setup with Instagram login. The redirect_uri you send must exactly match a listed URI; the dashboard may append a trailing slash, so check it. If you use Composio's callback, register that exact URL.",
+          "actor": "agent",
+          "basis": { "level": "sourced", "sourceIds": ["s8", "s22"] }
+        },
+        {
+          "title": "Facebook Login for Business: create a configuration",
+          "detail": "Under Facebook Login for Business > Configurations create a configuration choosing the token type (user access token, or business integration system user token for Tech Providers), assets and permissions. You get a config_id that replaces scope in the login dialog.",
+          "actor": "agent",
+          "basis": { "level": "sourced", "sourceIds": ["s15"] }
+        },
+        {
+          "title": "Log in with your own account",
+          "detail": "As an app admin/developer/tester you can grant any permission at Standard Access with no review. Run the flow: facebook.com/v26.0/dialog/oauth (client_id, redirect_uri, config_id or scope, state) -> exchange code at graph.facebook.com/v26.0/oauth/access_token, or instagram.com/oauth/authorize -> POST api.instagram.com/oauth/access_token. Instagram auth codes are valid for 1 hour and single use.",
+          "actor": "human",
+          "basis": { "level": "sourced", "sourceIds": ["s3", "s4", "s8", "s18"], "note": "Graph API v26.0 is current (introduced July 29, 2026)." }
+        },
+        {
+          "title": "Exchange for long-lived and Page tokens",
+          "detail": "Server-side, exchange the short-lived Facebook user token (hours) for a long-lived one (about 60 days) with grant_type=fb_exchange_token, then call /{user-id}/accounts to get Page tokens, which do not expire when derived from a long-lived user token. For Instagram Login, exchange with grant_type=ig_exchange_token for a 60-day token.",
+          "actor": "agent",
+          "basis": { "level": "sourced", "sourceIds": ["s7", "s8"] }
+        },
+        {
+          "title": "Make one successful API call per permission",
+          "detail": "Call an endpoint that uses each permission you will request (e.g. publish a test post with pages_manage_posts). Meta logs these within about 2 days; the 'Request advanced access' button stays greyed out until the call is logged, and calls must happen within 30 days of submission.",
+          "actor": "agent",
+          "basis": { "level": "sourced", "sourceIds": ["s1", "s2"] }
+        }
+      ]
+    },
+    {
+      "name": "Business Verification",
+      "goal": "The app is linked to a verified business portfolio, which Advanced Access requires.",
+      "steps": [
+        {
+          "title": "Link the app to a business portfolio",
+          "detail": "Connect the app to a business portfolio (Meta Business Suite / Business Manager). Moving an approved app to an unverified business blocks all previously approved permissions.",
+          "actor": "human",
+          "basis": { "level": "sourced", "sourceIds": ["s11", "s17"] }
+        },
+        {
+          "title": "Submit Business Verification",
+          "detail": "In Security Center, submit the legal business name, address, phone and website exactly as they appear on official documents (certificate of incorporation, business licence, tax registration, business bank statement; utility bills only prove address). Confirm control via domain, email or phone. The website must load over HTTPS. Editing details mid-review restarts it.",
+          "actor": "human",
+          "basis": { "level": "reported", "sourceIds": ["s21", "s19"], "note": "Requirement itself is sourced (s3, s11); the document list and mismatch rules come from third-party guides." }
+        }
+      ]
+    },
+    {
+      "name": "App Review for Advanced Access",
+      "goal": "Advanced Access approved for each permission, so users without a role on the app can connect.",
+      "steps": [
+        {
+          "title": "Pick only the permissions you use today",
+          "detail": "In App Review > Requests (or the use case's 'Complete app review' panel), add each permission and its dependencies (e.g. pages_manage_posts needs pages_read_engagement and pages_show_list). Requesting unneeded permissions is a common rejection reason.",
+          "actor": "agent_prepares",
+          "basis": { "level": "sourced", "sourceIds": ["s6", "s2"] }
+        },
+        {
+          "title": "Write a unique use case per permission",
+          "detail": "For each permission explain, step by step, how a user benefits and how the data is used; copy-pasted descriptions across permissions are not allowed. Agree to the permission's allowed usage.",
+          "actor": "agent_prepares",
+          "basis": { "level": "sourced", "sourceIds": ["s1", "s2"] }
+        },
+        {
+          "title": "Record a screencast per permission",
+          "detail": "1080p or better, screen width 1440 or less, English UI, captions, no audio needed. Show the full login flow including the Meta consent dialog granting the permission, then the feature using it (e.g. the agent publishing a post that appears on the Page). Any permission without a recording is not approved.",
+          "actor": "agent_prepares",
+          "basis": { "level": "sourced", "sourceIds": ["s1", "s2"] }
+        },
+        {
+          "title": "Give reviewers a working test path",
+          "detail": "Under Verification details / Platform settings, give step-by-step instructions and, if your app needs its own login, test credentials for your app. Reviewers use their own Meta test accounts; do not give your personal Facebook credentials. Instagram Login is reviewed on web only. Make sure the app loads publicly with no 2FA wall, geo block or empty workspace.",
+          "actor": "agent_prepares",
+          "basis": { "level": "sourced", "sourceIds": ["s1", "s2"] }
+        },
+        {
+          "title": "Answer data handling questions and submit",
+          "detail": "Data handling questions appear once Business Verification is approved. Accept the terms and submit. Do not change app settings while in review, as that can force re-review.",
+          "actor": "human",
+          "basis": { "level": "sourced", "sourceIds": ["s1"] }
+        }
+      ]
+    },
+    {
+      "name": "Go live and stay compliant",
+      "goal": "App in Live mode with Advanced Access, kept active through yearly checks.",
+      "steps": [
+        {
+          "title": "Switch to Live mode",
+          "detail": "An app admin flips the mode toggle in the App Dashboard after App Review. Only App Review-approved permissions work for non-role users; complete Data Use Checkup before going Live.",
+          "actor": "human",
+          "basis": { "level": "sourced", "sourceIds": ["s4", "s9"] }
+        },
+        {
+          "title": "Complete Data Use Checkup every year",
+          "detail": "An app admin certifies permission use and policy compliance annually. Notices arrive 60 days before the deadline, then at 30, 10 and 3 days. Missing it deactivates the app until done, with no extensions.",
+          "actor": "human",
+          "basis": { "level": "sourced", "sourceIds": ["s9", "s10"] }
+        }
+      ]
+    }
+  ],
+  "requirements": [
+    {
+      "item": "Meta developer account tied to a real Facebook profile",
+      "appliesWhen": "always",
+      "detail": "Admins, developers and analytics users need a Meta developer account. Without a verified business you can hold a developer/admin role on at most 15 apps.",
+      "basis": { "level": "sourced", "sourceIds": ["s5", "s14"] }
+    },
+    {
+      "item": "Privacy policy URL, app icon, category, contact email",
+      "appliesWhen": "production",
+      "detail": "Required in App settings > Basic before App Review; the privacy policy is shown to users during login.",
+      "basis": { "level": "sourced", "sourceIds": ["s1", "s2"] }
+    },
+    {
+      "item": "Business Verification (legal entity documents)",
+      "appliesWhen": "production",
+      "detail": "Required for any Advanced Access. The app must be linked to a verified business portfolio; individual developer verification no longer counts. Needs a registered business whose legal name, address and website match official documents.",
+      "basis": { "level": "sourced", "sourceIds": ["s3", "s11", "s12"] }
+    },
+    {
+      "item": "App Review per permission (screencast + written use case + successful API call)",
+      "appliesWhen": "production",
+      "detail": "Every permission you need from users without a role on the app needs Advanced Access via App Review. Not required if the app only serves Pages/Instagram accounts you own or manage.",
+      "basis": { "level": "sourced", "sourceIds": ["s1", "s2", "s3"] }
+    },
+    {
+      "item": "Reviewer access and test instructions",
+      "appliesWhen": "production",
+      "detail": "The app must be publicly reachable or come with access instructions and test credentials for your own app's login.",
+      "basis": { "level": "sourced", "sourceIds": ["s1"] }
+    },
+    {
+      "item": "Data handling questions",
+      "appliesWhen": "production",
+      "detail": "Answered in App Review after Business Verification is approved; covers data processors, government requests and similar.",
+      "basis": { "level": "sourced", "sourceIds": ["s1", "s11"] }
+    },
+    {
+      "item": "Annual Data Use Checkup",
+      "appliesWhen": "production",
+      "detail": "Yearly self-certification for apps that are Live or have Advanced Access. Missing it deactivates the app.",
+      "basis": { "level": "sourced", "sourceIds": ["s9", "s10"] }
+    },
+    {
+      "item": "Tech Provider status",
+      "appliesWhen": "conditional",
+      "detail": "Applies when your app accesses data owned by other businesses (an agent product serving many customers' Pages). Since the October 2026 change there is no separate Access Verification form; status follows from upgrading the app or from the advanced permissions requested, but Business Verification and App Review still apply.",
+      "basis": { "level": "sourced", "sourceIds": ["s12", "s13"] }
+    },
+    {
+      "item": "Data Protection Assessment",
+      "appliesWhen": "conditional",
+      "detail": "Meta lists the Data Protection Assessment among requirements that still apply to Tech Providers; it is sent to some apps with access to certain permissions. Whether a given Pages/Instagram app receives one was not confirmed.",
+      "basis": { "level": "sourced", "sourceIds": ["s12"] }
+    }
+  ],
+  "scopes": [
+    {
+      "scope": "public_profile / email",
+      "tier": "basic",
+      "triggersReview": false,
+      "detail": "public_profile is automatically granted. Consumer apps get Advanced Access to email and public_profile without review (must be switched on manually); business-type apps created after Feb 16, 2021 do not get this automatically.",
+      "basis": { "level": "sourced", "sourceIds": ["s3", "s6"] }
+    },
+    {
+      "scope": "pages_show_list",
+      "tier": "sensitive",
+      "triggersReview": true,
+      "detail": "Lists the Pages a person manages. Dependency for almost every Pages and Instagram (Facebook Login) permission. Advanced Access needs App Review.",
+      "basis": { "level": "sourced", "sourceIds": ["s6"] }
+    },
+    {
+      "scope": "pages_read_engagement",
+      "tier": "sensitive",
+      "triggersReview": true,
+      "detail": "Read Page posts, followers' names/PSIDs, metadata and insights. Depends on pages_show_list. Listed as requiring a Tech Provider or role user for business-claimed apps.",
+      "basis": { "level": "sourced", "sourceIds": ["s6", "s13"] }
+    },
+    {
+      "scope": "pages_manage_posts",
+      "tier": "sensitive",
+      "triggersReview": true,
+      "detail": "Create, edit, delete Page posts, photos and videos; the core permission for a posting agent. Depends on pages_read_engagement and pages_show_list.",
+      "basis": { "level": "sourced", "sourceIds": ["s6"] }
+    },
+    {
+      "scope": "pages_read_user_content / pages_manage_engagement",
+      "tier": "sensitive",
+      "triggersReview": true,
+      "detail": "Read user comments and posts on the Page; create, edit, delete comments and likes. Needed for a reply/moderation agent.",
+      "basis": { "level": "sourced", "sourceIds": ["s6"] }
+    },
+    {
+      "scope": "pages_manage_metadata / pages_messaging",
+      "tier": "sensitive",
+      "triggersReview": true,
+      "detail": "Webhook subscriptions and Page settings; Messenger conversations. pages_messaging depends on pages_manage_metadata. Messaging is subject to Messenger policies such as the 24-hour window (not re-verified here).",
+      "basis": { "level": "sourced", "sourceIds": ["s6"] }
+    },
+    {
+      "scope": "read_insights",
+      "tier": "sensitive",
+      "triggersReview": true,
+      "detail": "Insights for Pages, apps and domains the person owns. Requested by default in Composio's Facebook auth config.",
+      "basis": { "level": "sourced", "sourceIds": ["s6", "s22"] }
+    },
+    {
+      "scope": "business_management",
+      "tier": "sensitive",
+      "triggersReview": true,
+      "detail": "Business Manager API read/write. Only request it if you manage business assets; reviewers reject unneeded broad permissions.",
+      "basis": { "level": "sourced", "sourceIds": ["s6"] }
+    },
+    {
+      "scope": "instagram_basic / instagram_content_publish (Facebook Login)",
+      "tier": "sensitive",
+      "triggersReview": true,
+      "detail": "Instagram API with Facebook Login: read profile/media and publish feed posts for an Instagram professional account linked to a Page. Depends on pages_read_engagement and pages_show_list. instagram_basic is in Meta's list of permissions that business-claimed apps get only as a Tech Provider or for role users.",
+      "basis": { "level": "sourced", "sourceIds": ["s6", "s13", "s2"] }
+    },
+    {
+      "scope": "instagram_manage_comments / instagram_manage_insights / instagram_manage_messages",
+      "tier": "sensitive",
+      "triggersReview": true,
+      "detail": "Comment moderation, insights and Direct messages via Facebook Login. Each needs its own screencast and use case.",
+      "basis": { "level": "sourced", "sourceIds": ["s6", "s2"] }
+    },
+    {
+      "scope": "instagram_business_basic / instagram_business_content_publish",
+      "tier": "sensitive",
+      "triggersReview": true,
+      "detail": "Business Login for Instagram (no Facebook Page needed). Note the publishing permission name is instagram_business_content_publish in the permissions reference; old scope names were deprecated Jan 27, 2025. Refreshing the 60-day token requires instagram_business_basic.",
+      "basis": { "level": "sourced", "sourceIds": ["s6", "s8", "s2"] }
+    },
+    {
+      "scope": "instagram_business_manage_comments / instagram_business_manage_messages",
+      "tier": "sensitive",
+      "triggersReview": true,
+      "detail": "Comments and DMs via Instagram Login. Composio's managed app currently lacks the comment permission, so reply-to-comment flows need your own approved app.",
+      "basis": { "level": "sourced", "sourceIds": ["s2", "s23"] }
+    }
+  ],
+  "nuances": [
+    {
+      "title": "Development mode means roles only",
+      "detail": "In Development mode, and with Standard Access in any mode, permissions can only be granted by people with a role on the app (admin, developer, tester). Unlinked apps can usually have about 50 testers; apps linked to a verified business get a combined 500 testers and analytics users. Testers must accept an invitation. Test data from Development mode becomes visible when you go Live.",
+      "basis": { "level": "sourced", "sourceIds": ["s3", "s4", "s5"] }
+    },
+    {
+      "title": "No refresh tokens on Facebook Login",
+      "detail": "Facebook user tokens are short-lived (hours); exchange server-side for a long-lived token (about 60 days). An expired token cannot be exchanged, so the user must log in again. Page tokens obtained with a long-lived user token have no expiry unless invalidated (password change, role removed, app removed). Agents should store Page tokens and handle re-auth.",
+      "basis": { "level": "sourced", "sourceIds": ["s7"] }
+    },
+    {
+      "title": "Instagram Login tokens must be refreshed within 60 days",
+      "detail": "The long-lived Instagram token lasts 60 days; refresh with grant_type=ig_refresh_token once it is at least 24 hours old and before it expires. Tokens not refreshed in 60 days expire for good.",
+      "basis": { "level": "sourced", "sourceIds": ["s8"] }
+    },
+    {
+      "title": "Facebook Login vs Instagram Login: pick one per app",
+      "detail": "An app can use Instagram API with Facebook Login (needs a Page linked to the IG account; instagram_* + pages_* scopes) or Business Login for Instagram (instagram_business_* scopes, no Page), not both. Personal Instagram accounts are not supported.",
+      "basis": { "level": "sourced", "sourceIds": ["s2", "s23"] }
+    },
+    {
+      "title": "Facebook Login for Business uses config_id, not scope",
+      "detail": "Business-type apps define permissions in a login configuration and pass config_id. Tech Providers can request a business integration system user token that does not expire by default (optionally 60 days), useful for server-side agents.",
+      "basis": { "level": "sourced", "sourceIds": ["s15"] }
+    },
+    {
+      "title": "Inactivity invalidates tokens",
+      "detail": "Meta can mark an app Inactive after 90 days with zero logins, zero API calls and zero webhooks; tokens are invalidated and permissions removed for disuse must be re-approved through App Review.",
+      "basis": { "level": "sourced", "sourceIds": ["s16"] }
+    },
+    {
+      "title": "Each new permission is a new review",
+      "detail": "Adding a permission later means a new App Review submission for that permission, with its own screencast and API call. Changing settings during review can trigger re-review. Downgrading Advanced to Standard turns the permission off for non-role users immediately.",
+      "basis": { "level": "sourced", "sourceIds": ["s1", "s3", "s17"] }
+    },
+    {
+      "title": "Graph API versions expire about two years after release",
+      "detail": "v26.0 (July 29, 2026) is current; v21.0 is available until January 21, 2027 and v22.0 until May 20, 2027. Pin a version in authorize and API URLs and plan upgrades.",
+      "basis": { "level": "sourced", "sourceIds": ["s18"] }
+    },
+    {
+      "title": "Business Verification also governs Tech Provider status",
+      "detail": "If the business's verification lapses, the app is disconnected from the business, or the business is restricted, Tech Provider status and advanced permissions for other businesses' data stop working until fixed.",
+      "basis": { "level": "sourced", "sourceIds": ["s13", "s17"] }
+    }
+  ],
+  "blockers": [
+    {
+      "problem": "Request advanced access button greyed out",
+      "symptom": "You cannot add the permission to an App Review submission.",
+      "fix": "Make at least one successful API call using that permission with a role user's token, then wait up to 2 days for Meta to log it.",
+      "basis": { "level": "sourced", "sourceIds": ["s1", "s2"] }
+    },
+    {
+      "problem": "Rejected: reviewer could not reproduce the permission's use",
+      "symptom": "Review response says the screencast or test steps did not show the permission being used, or the app could not be accessed.",
+      "fix": "Re-record a screencast starting at your public login screen, through the Meta consent dialog, to the feature visibly using the data. Update Review Instructions with exact steps and working test credentials, test in a private window on another network, and resubmit.",
+      "basis": { "level": "sourced", "sourceIds": ["s1", "s17", "s19"] }
+    },
+    {
+      "problem": "Rejected for requesting permissions not used or not matching allowed usage",
+      "symptom": "Submission not approved for one or more permissions; some may be marked not approvable.",
+      "fix": "Drop permissions for future features and resubmit only what the product uses now. If Meta says a permission is not approvable for your use case, do not resubmit it unchanged.",
+      "basis": { "level": "sourced", "sourceIds": ["s2", "s6", "s17"] }
+    },
+    {
+      "problem": "Business Verification rejected or stuck",
+      "symptom": "Security Center shows rejected (e.g. 'Issue with ID') or 'In review' for over two weeks; App Review data handling questions do not appear.",
+      "fix": "Make the legal name, address, phone and website match the documents word for word, use current official documents, ensure the website loads over HTTPS, and do not edit details mid-review (it restarts the clock).",
+      "basis": { "level": "reported", "sourceIds": ["s20", "s21"] }
+    },
+    {
+      "problem": "Non-role users cannot grant permissions after launch",
+      "symptom": "Users get an error or the dialog omits permissions; it works only for your own team.",
+      "fix": "Check the app is in Live mode and each permission shows Advanced Access in App Review; for consumer apps switch email/public_profile to Advanced manually.",
+      "basis": { "level": "sourced", "sourceIds": ["s3", "s4"] }
+    },
+    {
+      "problem": "Rejected for app name or icon",
+      "symptom": "Review notes cite trademark use or a non-compliant icon.",
+      "fix": "Remove Facebook/Instagram/Meta names and logos from the app name and icon and resubmit.",
+      "basis": { "level": "sourced", "sourceIds": ["s1"] }
+    },
+    {
+      "problem": "App deactivated after missing Data Use Checkup",
+      "symptom": "API calls fail; dashboard banner shows overdue Data Use Checkup.",
+      "fix": "An admin completes the checkup; some permissions may need App Review again. Keep a current admin email so the 60/30/10/3-day reminders are seen.",
+      "basis": { "level": "sourced", "sourceIds": ["s10"] }
+    },
+    {
+      "problem": "App limit reached",
+      "symptom": "Cannot create a new app.",
+      "fix": "Without a verified business you can be developer/admin on at most 15 apps (archived ones count). Remove old apps or verify a business.",
+      "basis": { "level": "sourced", "sourceIds": ["s14"] }
+    }
+  ],
+  "composio": {
+    "managedAuth": "partial",
+    "detail": "Composio's Facebook and Instagram toolkit pages both say Composio-managed OAuth is available (OAuth2). The Facebook toolkit supports Pages only, not personal profiles, and its default auth config requests 11 scopes including pages_manage_posts, pages_messaging and read_insights. The Instagram toolkit needs Business or Creator accounts, and Composio notes its managed app lacks the comment-management permission, so reply-to-comment flows can fail; for production it recommends your own Meta app with that permission approved.",
+    "whenToUseOwnApp": "Use your own Meta app when you want your app name on the consent screen, need permissions the managed app lacks (Instagram comment management), want to trim scopes, need your own rate limits and Business Verification/Tech Provider standing, or plan Messenger/IG messaging at scale. You will then own Business Verification, App Review and the annual Data Use Checkup, and must register Composio's callback as an exact redirect URI and link the app to a business portfolio.",
+    "basis": { "level": "sourced", "sourceIds": ["s22", "s23"], "note": "Composio's own docs; whether every Facebook default scope is approved on the managed app was not confirmed." }
+  },
+  "uncertain": [
+    "Live probe of https://www.facebook.com/v26.0/dialog/oauth?client_id=1 (and graph.facebook.com, instagram.com OAuth endpoints) could not run: this environment's proxy refuses those hosts (HTTP 403 connect_rejected), so no probed evidence is included.",
+    "Exact current App Review turnaround: Meta says 'within a week' in its submission guide and 'up to several weeks' in its FAQ; the 17-20 day 2026 figures come from a single third-party blog.",
+    "Business Verification wait: Meta reportedly says about 2 business days and up to 14 business days; forum posts show longer stalls. No official SLA page was read directly.",
+    "Exact effective date of the October 2026 retirement of Tech Provider Access Verification, and how Tech Provider status is now assigned in the dashboard.",
+    "Whether an agent product serving many customers' Pages will be sent a Data Protection Assessment, and its scope.",
+    "Which of Composio's 11 default Facebook scopes are actually approved for Advanced Access on Composio's managed Meta app.",
+    "The exact dashboard location of the App Secret and the data deletion URL requirement were not re-read on an official page for this guide.",
+    "Difficulty: by a strict reading of the rubric (legal entity plus yearly re-check) Meta could score 5; scored 4 because there is no paid assessment and approvals usually come within weeks."
+  ],
+  "sources": [
+    { "id": "s1", "url": "https://developers.facebook.com/docs/resp-plat-initiatives/individual-processes/app-review/submission-guide", "title": "App Review - Submission guide", "publisher": "Meta (official)" },
+    { "id": "s2", "url": "https://developers.facebook.com/docs/instagram-platform/app-review", "title": "App Review for Instagram API", "publisher": "Meta (official)" },
+    { "id": "s3", "url": "https://developers.facebook.com/docs/graph-api/overview/access-levels/", "title": "Access Levels", "publisher": "Meta (official)" },
+    { "id": "s4", "url": "https://developers.facebook.com/docs/development/build-and-test/app-modes", "title": "App Modes", "publisher": "Meta (official)" },
+    { "id": "s5", "url": "https://developers.facebook.com/docs/development/build-and-test/app-roles", "title": "App Roles", "publisher": "Meta (official)" },
+    { "id": "s6", "url": "https://developers.facebook.com/docs/permissions", "title": "Permissions Reference for Meta Technologies APIs", "publisher": "Meta (official)" },
+    { "id": "s7", "url": "https://developers.facebook.com/docs/facebook-login/guides/access-tokens/get-long-lived", "title": "Long-Lived Access Tokens", "publisher": "Meta (official)" },
+    { "id": "s8", "url": "https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-instagram-login/business-login", "title": "Business Login for Instagram", "publisher": "Meta (official)" },
+    { "id": "s9", "url": "https://developers.facebook.com/docs/resp-plat-initiatives/individual-processes/data-use-checkup", "title": "Data Use Checkup", "publisher": "Meta (official)" },
+    { "id": "s10", "url": "https://developers.facebook.com/documentation/resp-plat-initiatives/individual-processes/data-use-checkup/faq", "title": "Data Use Checkup FAQ", "publisher": "Meta (official)" },
+    { "id": "s11", "url": "https://developers.facebook.com/blog/post/2023/02/01/developer-platform-requiring-business-verification-for-advanced-access/", "title": "Developer Platform requiring Business Verification for Advanced Access", "publisher": "Meta (official blog)" },
+    { "id": "s12", "url": "https://developers.facebook.com/blog/post/2026/10/09/retiring-access-verification-for-tech-provider-apps/", "title": "Retiring Access Verification for Tech Provider apps", "publisher": "Meta (official blog)" },
+    { "id": "s13", "url": "https://developers.facebook.com/docs/development/release/tech-providers/", "title": "Tech Providers", "publisher": "Meta (official)" },
+    { "id": "s14", "url": "https://developers.facebook.com/docs/development/create-an-app/", "title": "Create an App with Meta", "publisher": "Meta (official)" },
+    { "id": "s15", "url": "https://developers.facebook.com/documentation/facebook-login/facebook-login-for-business", "title": "Facebook Login for Business", "publisher": "Meta (official)" },
+    { "id": "s16", "url": "https://developers.facebook.com/docs/development/create-an-app/app-dashboard/app-states", "title": "App States", "publisher": "Meta (official)" },
+    { "id": "s17", "url": "https://developers.facebook.com/documentation/resp-plat-initiatives/appreview/FAQs", "title": "App Review FAQs", "publisher": "Meta (official)" },
+    { "id": "s18", "url": "https://developers.facebook.com/docs/graph-api/changelog", "title": "Graph API Changelog", "publisher": "Meta (official)" },
+    { "id": "s19", "url": "https://bundle.social/blog/meta-app-review-20-days", "title": "Meta App Review now takes up to 20 days", "publisher": "bundle.social (third-party blog)" },
+    { "id": "s20", "url": "https://communityforums.atmeta.com/discussions/Questions_Discussions/business-verification-in-review-10-days-%E2%80%94-blocking-app-review-submission/1372323", "title": "Business verification in review 10+ days, blocking App Review submission", "publisher": "Meta Community Forums (user posts)" },
+    { "id": "s21", "url": "https://singhamandeep.com/meta-business-verification-guide/", "title": "Meta Business Verification: Why It Gets Rejected and What It Really Takes (2026 Guide)", "publisher": "Amandeep Singh (third-party blog)" },
+    { "id": "s22", "url": "https://docs.composio.dev/toolkits/facebook", "title": "Facebook toolkit", "publisher": "Composio (official)" },
+    { "id": "s23", "url": "https://docs.composio.dev/toolkits/instagram", "title": "Instagram toolkit", "publisher": "Composio (official)" }
+  ],
+  "meta": {
+    "origin": "curated",
+    "lastVerified": "2026-12-12",
+    "reviewNotes": "Researched by a Claude agent from official Meta and Composio docs plus a few third-party reports on 2026-12-12; live endpoint probes were blocked by the environment's proxy, so none are included; not yet hands-on tested."
+  }
+}

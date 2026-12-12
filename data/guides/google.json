@@ -1,0 +1,582 @@
+{
+  "slug": "google",
+  "appName": "Google (Gmail, Drive, Calendar)",
+  "website": "https://workspace.google.com",
+  "developerPortal": "https://console.cloud.google.com/auth/overview",
+  "category": "Email, files and calendar (Google Workspace)",
+  "authType": "OAuth 2.0 authorization code (web server flow, PKCE supported, access_type=offline for refresh tokens)",
+  "summary": "Creating a Google OAuth client takes minutes and works at once for you and up to 100 listed test users, but test-mode refresh tokens die after 7 days. Going to production with the scopes an AI agent usually wants (reading or modifying Gmail, full Drive) means restricted-scope verification: brand verification, a demo video, written justifications and a paid third-party CASA security assessment that must be redone every 12 months. Calendar-only or gmail.send-only apps avoid the security assessment and need only sensitive-scope review.",
+  "difficulty": {
+    "score": 5,
+    "rationale": "Rubric level 5: restricted Gmail and Drive scopes require a paid third-party security assessment (CASA, via an App Defense Alliance authorized lab) on top of a formal review with a demo video and justifications, and the assessment must be repeated every 12 months. Google's own estimate for restricted review is about 6 weeks and approval is not guaranteed. If you only need sensitive scopes (Calendar, gmail.send) the same app is a 4: formal review, no assessment, about 10 business days by Google's estimate. With only openid/email/profile or drive.file it is close to a 2."
+  },
+  "time": {
+    "toFirstConnection": { "min": 20, "max": 60, "unit": "minutes" },
+    "humanEffort": { "min": 12, "max": 40, "unit": "hours" },
+    "calendarToProduction": { "min": 3, "max": 16, "unit": "weeks" },
+    "approvalWait": { "min": 2, "max": 12, "unit": "weeks" },
+    "confidence": "medium",
+    "notes": "These ranges assume restricted Gmail or Drive scopes. First connection: create a project, enable APIs, fill Branding and Audience, add yourself as a test user, create a Web client (inferred from the console steps; no real app was made here). Human effort covers the privacy policy and homepage, Search Console DNS verification, a demo video, per-scope justifications, CASA scans, the self-assessment questionnaire and fixing findings. Calendar: Google's FAQ estimates brand verification 2-3 business days, sensitive scopes about 10 business days and restricted scopes about 6 weeks, not guaranteed. Nango reports 5-20 days for verification plus CASA when well prepared; assessor turnaround is reported at 1-8 weeks depending on lab; Google forum threads from autumn 2026 show sensitive reviews stuck for 2+ months with no Trust and Safety email. For sensitive-only apps expect roughly 1-6 weeks; for basic scopes, brand verification alone (minutes to 3 business days).",
+    "basis": {
+      "level": "reported",
+      "sourceIds": ["s16", "s4", "s17", "s20", "s7", "s22"],
+      "note": "Review waits mix Google's own estimates (FAQ) with third-party reports; the human-effort figure is our judgement."
+    }
+  },
+  "stages": [
+    {
+      "name": "1. Google Cloud project and APIs",
+      "goal": "A Google Cloud project with the Gmail, Drive and Calendar APIs enabled.",
+      "steps": [
+        {
+          "title": "Sign in with the Google account that will own the project",
+          "detail": "Use a durable account (ideally a company Workspace account, not a personal one) because it becomes the project owner who must later verify your domain in Search Console and receive Trust and Safety emails. Add a second Owner or Editor so review emails are not missed.",
+          "actor": "human",
+          "url": "https://console.cloud.google.com/",
+          "basis": { "level": "sourced", "sourceIds": ["s15", "s24", "s20"], "note": "Owner-only domain verification and contact advice are from Google; the second-editor tip is from Nango." }
+        },
+        {
+          "title": "Create a project (and a separate one for development)",
+          "detail": "Create a new project in the console project picker. Consider a separate dev project: each project has its own 100 test-user allowance and its own lifetime 100-user cap for unverified apps.",
+          "actor": "agent",
+          "url": "https://console.cloud.google.com/projectcreate",
+          "basis": { "level": "reported", "sourceIds": ["s20"], "note": "Separate dev project is a Nango tip." }
+        },
+        {
+          "title": "Enable the Gmail, Google Drive and Google Calendar APIs",
+          "detail": "APIs & Services > Library: enable each API you will call. Composio's docs note the Gmail API must be enabled in the same project that owns the OAuth client or calls fail.",
+          "actor": "agent",
+          "url": "https://console.cloud.google.com/apis/library",
+          "basis": { "level": "sourced", "sourceIds": ["s11"] }
+        }
+      ]
+    },
+    {
+      "name": "2. Google Auth Platform: Branding, Audience, Data access",
+      "goal": "A consent screen configured in Testing mode with your scopes declared and test users listed.",
+      "steps": [
+        {
+          "title": "Fill in Branding",
+          "detail": "Google Auth Platform > Branding: app name, user support email (shown on the consent screen), optional logo, application home page, privacy policy URL, terms of service URL, authorized domains (top private domain, e.g. example.com; max 10 for verification) and developer contact emails. Changes save as draft branding.",
+          "actor": "agent_prepares",
+          "url": "https://console.cloud.google.com/auth/branding",
+          "basis": { "level": "sourced", "sourceIds": ["s17", "s24"] }
+        },
+        {
+          "title": "Choose the Audience user type",
+          "detail": "External (any Google account; starts in Testing), Internal (only members of your Google Workspace / Cloud Identity organization; no verification needed) or Personal (only the creating account; skips verification, caps and the 7-day expiry, but cannot be changed later). An agent product serving the public needs External.",
+          "actor": "human",
+          "url": "https://console.cloud.google.com/auth/audience",
+          "basis": { "level": "sourced", "sourceIds": ["s3"] }
+        },
+        {
+          "title": "Add test users",
+          "detail": "Audience > Test users: add up to 100 Google accounts. Only they can authorize while the app is in Testing, and each sees a testing warning.",
+          "actor": "agent",
+          "url": "https://console.cloud.google.com/auth/audience",
+          "basis": { "level": "sourced", "sourceIds": ["s3"] }
+        },
+        {
+          "title": "Declare scopes in Data access",
+          "detail": "Data access > Add or remove scopes: pick only what shipped features use. The console groups them as non-sensitive, sensitive and restricted. Scopes here must match what your code requests and what you later justify; mismatches are a common rejection reason.",
+          "actor": "agent",
+          "url": "https://console.cloud.google.com/auth/scopes",
+          "basis": { "level": "sourced", "sourceIds": ["s15", "s1"], "note": "Mismatch as a rejection reason is reported by Nango (s20)." }
+        }
+      ]
+    },
+    {
+      "name": "3. OAuth client and first connection",
+      "goal": "A client ID and secret, and a working refresh token for your own test account.",
+      "steps": [
+        {
+          "title": "Create a Web application OAuth client",
+          "detail": "Google Auth Platform > Clients > Create client > Web application. Add Authorized redirect URIs: must be HTTPS (localhost is exempt), no raw IPs except localhost, must match exactly including path, case and trailing slash. For Composio use https://backend.composio.dev/api/v1/auth-apps/add. The client ID ends in .apps.googleusercontent.com. Since mid-2025 the client secret is shown only on the creation screen, so download it immediately.",
+          "actor": "agent",
+          "url": "https://console.cloud.google.com/auth/clients",
+          "basis": { "level": "sourced", "sourceIds": ["s18", "s23", "s11"] }
+        },
+        {
+          "title": "Run the authorization code flow with offline access",
+          "detail": "Send users to https://accounts.google.com/o/oauth2/v2/auth with response_type=code, access_type=offline and prompt=consent (to guarantee a refresh token), include_granted_scopes=true for incremental auth, then exchange the code at https://oauth2.googleapis.com/token. Endpoints and PKCE support (S256) come from the public discovery document.",
+          "actor": "agent",
+          "basis": {
+            "level": "probed",
+            "sourceIds": ["s18", "s31"],
+            "note": "Ran: curl -s https://accounts.google.com/.well-known/openid-configuration -> authorization_endpoint https://accounts.google.com/o/oauth2/v2/auth, token_endpoint https://oauth2.googleapis.com/token, code_challenge_methods_supported [plain, S256], scopes_supported only openid/email/profile. Ran: curl -si 'https://accounts.google.com/o/oauth2/v2/auth?client_id=dummy-client-id.apps.googleusercontent.com&redirect_uri=https%3A%2F%2Fexample.com%2Fcallback&response_type=code&scope=openid%20email' -> HTTP 302 to https://accounts.google.com/signin/oauth/error?authError=... whose base64 payload decodes to 'invalid_client' / 'The OAuth client was not found.' / 401. Ran: curl -s -X POST https://oauth2.googleapis.com/token with a dummy client -> 401 {\"error\":\"invalid_client\",\"error_description\":\"The OAuth client was not found.\"}."
+          }
+        },
+        {
+          "title": "Connect your own account as a test user",
+          "detail": "Sign in with a listed test user, click past the testing warning and grant the scopes. Expect to reconnect every 7 days while in Testing.",
+          "actor": "human",
+          "basis": { "level": "sourced", "sourceIds": ["s3", "s19"] }
+        }
+      ]
+    },
+    {
+      "name": "4. Prepare for verification",
+      "goal": "Everything Google reviewers check is live: homepage, privacy policy, verified domain, demo video, justifications.",
+      "steps": [
+        {
+          "title": "Publish a homepage and privacy policy on your own domain",
+          "detail": "Homepage must be public, describe the app and not be only a login page; app-store or social pages do not count. The privacy policy must be on the same domain, linked from the homepage and consent screen, and disclose how you access, use, store and share Google user data, including Limited Use compliance.",
+          "actor": "agent_prepares",
+          "basis": { "level": "sourced", "sourceIds": ["s1", "s17", "s30"] }
+        },
+        {
+          "title": "Verify domain ownership in Google Search Console",
+          "detail": "Signed in as a project Owner, add a Domain property (not URL prefix) for each authorized root domain and add the TXT record Search Console gives you at your DNS registrar, then click Verify.",
+          "actor": "human",
+          "url": "https://search.google.com/search-console",
+          "basis": { "level": "sourced", "sourceIds": ["s24", "s15"] }
+        },
+        {
+          "title": "Write per-scope justifications",
+          "detail": "For each sensitive or restricted scope: which user-facing feature uses it and why a narrower scope will not work (e.g. why gmail.modify rather than gmail.send, why drive rather than drive.file). Add up to three documentation links.",
+          "actor": "agent_prepares",
+          "basis": { "level": "sourced", "sourceIds": ["s15", "s1"] }
+        },
+        {
+          "title": "Record the demo video",
+          "detail": "Unlisted YouTube video, in English, showing the full OAuth flow, the consent screen with your app name and the exact scopes, the browser address bar with your client ID, and every feature that uses each scope. If user data trains AI models, show the explicit user consent for that.",
+          "actor": "agent_prepares",
+          "basis": { "level": "sourced", "sourceIds": ["s15", "s1"] }
+        }
+      ]
+    },
+    {
+      "name": "5. Brand verification, publish, data access verification",
+      "goal": "Branding verified and published, app In production, verification request submitted.",
+      "steps": [
+        {
+          "title": "Verify and publish branding",
+          "detail": "Branding > Verify branding. The automated check usually finishes in minutes; manual review takes about 2-3 business days. A passed result expires if not published within 7 days. Branding edits are locked while verification runs.",
+          "actor": "agent_prepares",
+          "url": "https://console.cloud.google.com/auth/branding",
+          "basis": { "level": "sourced", "sourceIds": ["s17"] }
+        },
+        {
+          "title": "Publish the app to In production",
+          "detail": "Audience > Publish app. This lets any Google account authorize but does not verify the app: until data access is approved users see the unverified-app screen and the lifetime 100-user cap applies.",
+          "actor": "agent_prepares",
+          "url": "https://console.cloud.google.com/auth/audience",
+          "basis": { "level": "sourced", "sourceIds": ["s3", "s6"] }
+        },
+        {
+          "title": "Submit data access verification in the Verification Center",
+          "detail": "Confirm compliance with the Google APIs Terms of Service and API Services User Data Policy, declare all scopes, paste justifications and the video link, then press Submit at the bottom of the form (fixing flagged items alone does not submit).",
+          "actor": "human",
+          "url": "https://console.cloud.google.com/auth/verification",
+          "basis": { "level": "sourced", "sourceIds": ["s15"], "note": "The 'press Submit' gotcha is reported by Nango (s20)." }
+        },
+        {
+          "title": "Answer Trust and Safety emails",
+          "detail": "Reviewers email the developer contact, support email and project Owners/Editors. Reply on the same thread within a day or two; the Verification Center shows when review is paused waiting on you.",
+          "actor": "agent_prepares",
+          "basis": { "level": "sourced", "sourceIds": ["s15", "s16"] }
+        }
+      ]
+    },
+    {
+      "name": "6. CASA security assessment (restricted scopes only)",
+      "goal": "A Letter of Validation from an authorized assessor, and Google's approval of the restricted scopes.",
+      "steps": [
+        {
+          "title": "Wait for the CASA instruction email",
+          "detail": "The assessment is the last step: Google's Trust and Safety team contacts you once the other requirements pass, assigns a tier/assurance level (AL1 or AL2, based on user count, scopes and other signals) and sends instructions.",
+          "actor": "human",
+          "basis": { "level": "sourced", "sourceIds": ["s2", "s5"] }
+        },
+        {
+          "title": "Pick and pay an authorized assessor",
+          "detail": "Google charges nothing; you pay the lab. Labs listed by the App Defense Alliance include TAC Security (Google's preferred partner, reported about $540-$720 for Tier 2), NetSentries, Bishop Fox, DEKRA, Leviathan, NCC Group and Prescient Security. Reported Tier 2 prices run from about $500 to a few thousand dollars; Tier 3 (full lab pen test) about $4,500-$8,000+.",
+          "actor": "human",
+          "url": "https://www.appdefensealliance.org/certification/authorized-labs",
+          "basis": { "level": "reported", "sourceIds": ["s16", "s8", "s7", "s20"], "note": "No-fee-from-Google is sourced (FAQ); prices are third-party reports from 2024-2025." }
+        },
+        {
+          "title": "Run scans, complete the questionnaire and fix findings",
+          "detail": "Tier 2 is a lab-validated scan (often DAST, sometimes SAST) plus a self-assessment questionnaire mapped to OWASP ASVS; the lab reports open items, you fix and rescan. Existing certifications can be mapped to reduce checks. Any 'no' answer on the questionnaire is reported to fail.",
+          "actor": "agent_prepares",
+          "basis": { "level": "reported", "sourceIds": ["s2", "s20", "s7"], "note": "ASVS basis and certification mapping are sourced (s2); scan mechanics are reported." }
+        },
+        {
+          "title": "Forward the Letter of Validation and wait for approval",
+          "detail": "The lab issues the LOV; Google may take up to about a week to process it and approve the restricted scopes. The unverified-app screen and user cap then disappear for approved scopes.",
+          "actor": "human",
+          "basis": { "level": "reported", "sourceIds": ["s20", "s2"] }
+        }
+      ]
+    },
+    {
+      "name": "7. Stay in production",
+      "goal": "Verification and quotas stay valid year after year.",
+      "steps": [
+        {
+          "title": "Recertify every 12 months",
+          "detail": "Restricted-scope apps must be re-verified and reassessed at least every 12 months from the LOV/LOA date, even if nothing changed. Google emails the project contacts; Nango reports about 90 days of notice.",
+          "actor": "agent_prepares",
+          "basis": { "level": "sourced", "sourceIds": ["s5", "s4"] }
+        },
+        {
+          "title": "Plan for the Workspace agent tiering rules",
+          "detail": "From February 1, 2027 the Workspace AI Tools Addendum requires external AI agents to access Workspace data through Google's MCP servers or gwscli; external agents calling REST APIs directly are held to Standard Tier quotas. Above Standard limits you must enroll in the billed Scaled Tier (linked billing account) and request quota; enforcement starts April 1, 2027.",
+          "actor": "human",
+          "url": "https://developers.google.com/workspace/tools-safety",
+          "basis": { "level": "sourced", "sourceIds": ["s27", "s26"] }
+        }
+      ]
+    }
+  ],
+  "requirements": [
+    {
+      "item": "Google account and Google Cloud project",
+      "appliesWhen": "always",
+      "detail": "Free. No billing account needed for the default Standard Tier.",
+      "basis": { "level": "sourced", "sourceIds": ["s26"] }
+    },
+    {
+      "item": "User support email and developer contact email",
+      "appliesWhen": "always",
+      "detail": "Set on the Branding page; the support email is shown on the consent screen. Use a monitored shared inbox; Google sends review and recertification mail here and to project Owners/Editors.",
+      "basis": { "level": "sourced", "sourceIds": ["s17", "s5"] }
+    },
+    {
+      "item": "Public homepage on a domain you own",
+      "appliesWhen": "production",
+      "detail": "Needed for brand verification (External + In production + showing name/logo) and for any scope verification. Must describe the app and not be only a login page.",
+      "basis": { "level": "sourced", "sourceIds": ["s17", "s1"] }
+    },
+    {
+      "item": "Privacy policy on the homepage domain",
+      "appliesWhen": "production",
+      "detail": "Linked from homepage and consent screen; discloses access, use, storage and sharing of Google user data; reviewers check for Limited Use language and where data is stored.",
+      "basis": { "level": "sourced", "sourceIds": ["s17", "s30"] }
+    },
+    {
+      "item": "Domain verification in Google Search Console",
+      "appliesWhen": "production",
+      "detail": "Every authorized domain (homepage, privacy policy, redirect URIs) verified by a project Owner, preferably as a Domain property via DNS TXT. Max 10 authorized domains per verification request.",
+      "basis": { "level": "sourced", "sourceIds": ["s24", "s17"] }
+    },
+    {
+      "item": "Terms of service URL",
+      "appliesWhen": "conditional",
+      "detail": "A field on the Branding page; its domain must be an authorized domain if you set it. Google's verification pages list it among branding links but do not make it a hard requirement.",
+      "basis": { "level": "inferred", "sourceIds": ["s17"] }
+    },
+    {
+      "item": "Demo video (unlisted YouTube)",
+      "appliesWhen": "sensitive_scopes",
+      "detail": "Full OAuth flow in English, consent screen with app name and exact scopes, client ID in the address bar, every feature using each scope; AI-training consent if applicable. Required again on re-verification.",
+      "basis": { "level": "sourced", "sourceIds": ["s15", "s1"] }
+    },
+    {
+      "item": "Written scope justifications",
+      "appliesWhen": "sensitive_scopes",
+      "detail": "Per scope: the feature and why a narrower scope is insufficient. Google may require you to narrow scopes.",
+      "basis": { "level": "sourced", "sourceIds": ["s15", "s1"] }
+    },
+    {
+      "item": "Limited Use compliance (API Services User Data Policy)",
+      "appliesWhen": "sensitive_scopes",
+      "detail": "Data only for prominent user-facing features; no ads, data brokers or credit decisions; human reading only with user agreement, security or legal reasons.",
+      "basis": { "level": "sourced", "sourceIds": ["s30", "s1"] }
+    },
+    {
+      "item": "CASA security assessment (paid, third party)",
+      "appliesWhen": "conditional",
+      "detail": "Required when the app requests restricted scopes (Gmail read/modify/compose/full, Drive full/readonly/metadata) and handles that data on or through your servers. Done by an App Defense Alliance authorized lab; you pay the lab (reported roughly $500-$8,000+ depending on tier and lab).",
+      "basis": { "level": "sourced", "sourceIds": ["s4", "s2", "s16"] }
+    },
+    {
+      "item": "Annual recertification",
+      "appliesWhen": "conditional",
+      "detail": "Restricted-scope apps: full reassessment every 12 months from the previous LOV date; adding a new restricted scope can trigger an earlier reassessment.",
+      "basis": { "level": "sourced", "sourceIds": ["s5", "s4"] }
+    },
+    {
+      "item": "Google branding guidelines for sign-in buttons",
+      "appliesWhen": "conditional",
+      "detail": "If you show a 'Sign in with Google' or connect button, it must follow Google's branding guidelines; reviewers also flag misuse of Google product names.",
+      "basis": { "level": "sourced", "sourceIds": ["s1"], "note": "Product-name misuse is reported by Nango (s20)." }
+    },
+    {
+      "item": "Cloud Billing account (Scaled Tier)",
+      "appliesWhen": "conditional",
+      "detail": "Only if you need quota above the free Standard Tier; from April 1, 2027 usage above no-charge allowances is billed.",
+      "basis": { "level": "sourced", "sourceIds": ["s26"] }
+    }
+  ],
+  "scopes": [
+    {
+      "scope": "openid, email, profile (userinfo.email, userinfo.profile)",
+      "tier": "basic",
+      "triggersReview": false,
+      "detail": "Identity only. Apps using only these skip the test-user list, testing warning and 7-day expiry; brand verification is needed only to show your name and logo.",
+      "basis": { "level": "sourced", "sourceIds": ["s3", "s19"] }
+    },
+    {
+      "scope": "https://www.googleapis.com/auth/gmail.send",
+      "tier": "sensitive",
+      "triggersReview": true,
+      "detail": "Send mail as the user. Sensitive-scope review (video + justification), no CASA. A common way to keep an email-sending agent out of restricted review.",
+      "basis": { "level": "sourced", "sourceIds": ["s9"] }
+    },
+    {
+      "scope": "https://www.googleapis.com/auth/gmail.labels",
+      "tier": "basic",
+      "triggersReview": false,
+      "detail": "View and edit labels only; non-sensitive.",
+      "basis": { "level": "sourced", "sourceIds": ["s9"] }
+    },
+    {
+      "scope": "https://www.googleapis.com/auth/gmail.readonly",
+      "tier": "restricted",
+      "triggersReview": true,
+      "detail": "Read messages and settings. Restricted: full verification plus CASA and annual reassessment. Needed for any inbox-reading or summarizing agent.",
+      "basis": { "level": "sourced", "sourceIds": ["s9", "s13"] }
+    },
+    {
+      "scope": "https://www.googleapis.com/auth/gmail.modify",
+      "tier": "restricted",
+      "triggersReview": true,
+      "detail": "Read, compose, send, label and trash without permanent delete. Restricted. The usual choice for a triage agent.",
+      "basis": { "level": "sourced", "sourceIds": ["s9"] }
+    },
+    {
+      "scope": "https://www.googleapis.com/auth/gmail.compose",
+      "tier": "restricted",
+      "triggersReview": true,
+      "detail": "Manage drafts and send. Restricted, even though gmail.send alone is only sensitive.",
+      "basis": { "level": "sourced", "sourceIds": ["s9"] }
+    },
+    {
+      "scope": "https://mail.google.com/",
+      "tier": "restricted",
+      "triggersReview": true,
+      "detail": "Full mailbox access including permanent deletion; also required for IMAP/SMTP/POP. Composio's managed Gmail config requests this by default. Expect reviewers to push you to a narrower scope.",
+      "basis": { "level": "sourced", "sourceIds": ["s9", "s13", "s11"] }
+    },
+    {
+      "scope": "https://www.googleapis.com/auth/gmail.metadata",
+      "tier": "restricted",
+      "triggersReview": true,
+      "detail": "Headers and labels, no bodies, yet still restricted. Cannot be combined in one request with gmail.readonly, gmail.modify or mail.google.com.",
+      "basis": { "level": "sourced", "sourceIds": ["s9", "s11"] }
+    },
+    {
+      "scope": "https://www.googleapis.com/auth/drive.file",
+      "tier": "basic",
+      "triggersReview": false,
+      "detail": "Per-file access to files the app creates or the user opens/shares with it (e.g. via Google Picker). Non-sensitive and recommended by Google over full Drive.",
+      "basis": { "level": "sourced", "sourceIds": ["s14"] }
+    },
+    {
+      "scope": "https://www.googleapis.com/auth/drive",
+      "tier": "restricted",
+      "triggersReview": true,
+      "detail": "All Drive files, read and write. Restricted: CASA required. Composio's managed Drive config requests it by default.",
+      "basis": { "level": "sourced", "sourceIds": ["s14", "s25"] }
+    },
+    {
+      "scope": "https://www.googleapis.com/auth/drive.readonly and drive.metadata.readonly",
+      "tier": "restricted",
+      "triggersReview": true,
+      "detail": "Read all files, or only metadata; both are restricted, so a 'search my Drive' agent still needs CASA.",
+      "basis": { "level": "sourced", "sourceIds": ["s14"] }
+    },
+    {
+      "scope": "https://www.googleapis.com/auth/calendar",
+      "tier": "sensitive",
+      "triggersReview": true,
+      "detail": "Full calendar access. Google uses it as the example in its sensitive-scope justification guidance; sensitive review only, no CASA.",
+      "basis": { "level": "sourced", "sourceIds": ["s15"] }
+    },
+    {
+      "scope": "https://www.googleapis.com/auth/calendar.events, calendar.readonly, calendar.events.readonly",
+      "tier": "sensitive",
+      "triggersReview": true,
+      "detail": "Read or write events. Google's sensitive-scope page cites 'reading events in Google Calendar' as a sensitive example; Nylas lists these as sensitive. Calendar scopes do not appear on Google's restricted list.",
+      "basis": { "level": "reported", "sourceIds": ["s21", "s15", "s13"] }
+    }
+  ],
+  "nuances": [
+    {
+      "title": "Refresh tokens die after 7 days in Testing",
+      "detail": "External apps in Testing get authorizations and offline refresh tokens that expire 7 days after consent, unless only openid/email/profile are requested. A Workspace admin marking the app Trusted lifts this for their org.",
+      "basis": { "level": "sourced", "sourceIds": ["s3", "s19", "s6"] }
+    },
+    {
+      "title": "100 test users, and a separate lifetime 100-user cap when unverified",
+      "detail": "Testing allows up to 100 listed test users. Once published but unverified with unapproved sensitive or restricted scopes, the app can gain at most 100 new users over the project's lifetime; the cap cannot be reset and Google may disable sign-in when it is exhausted.",
+      "basis": { "level": "sourced", "sourceIds": ["s3", "s16"] }
+    },
+    {
+      "title": "'Personal' user type is a permanent, single-account shortcut",
+      "detail": "Personal skips verification, caps, the 7-day expiry and the unverified screen, but only the creating account can authorize and the setting cannot be changed later. Useful for a solo agent on your own mailbox, useless for a product.",
+      "basis": { "level": "sourced", "sourceIds": ["s3", "s17"] }
+    },
+    {
+      "title": "Internal apps skip verification but need a Workspace org",
+      "detail": "Internal user type needs a Google Cloud Organization; outsiders get org_internal. Workspace admins may still need to approve high-risk Gmail/Drive scopes.",
+      "basis": { "level": "sourced", "sourceIds": ["s3", "s6"] }
+    },
+    {
+      "title": "Refresh token only on first consent; many ways to lose it",
+      "detail": "Google returns a refresh token only on the first authorization unless you send prompt=consent. Tokens stop working on revocation, 6 months unused, a password change (for tokens with Gmail scopes), admin policy (admin_policy_enforced) or session-length limits (invalid_grant / invalid_rapt). Each account can hold 100 refresh tokens per client; the 101st silently invalidates the oldest.",
+      "basis": { "level": "sourced", "sourceIds": ["s18", "s19"] }
+    },
+    {
+      "title": "Users can grant only some scopes",
+      "detail": "Granular consent lets users uncheck scopes; the request fails only if they grant none. Check the granted scope string and degrade features.",
+      "basis": { "level": "sourced", "sourceIds": ["s19"] }
+    },
+    {
+      "title": "Client secret shown once; idle clients auto-deleted",
+      "detail": "Since June 2025 the secret is masked after creation, so download it at once. OAuth clients with no token exchanges for 6 months are deleted automatically (restorable for 30 days).",
+      "basis": { "level": "sourced", "sourceIds": ["s23"] }
+    },
+    {
+      "title": "Adding a restricted scope later can mean a new assessment",
+      "detail": "You can submit new scopes any time, but using them before approval brings back the unverified screen and user cap, and a restricted scope not covered by the last assessment may need reassessment.",
+      "basis": { "level": "sourced", "sourceIds": ["s16", "s4"] }
+    },
+    {
+      "title": "A lapsed LOV brings back the unverified screen",
+      "detail": "If the annual reassessment is missed, Nango reports the unverified-app screen returns without further warning; extensions of about 30 days may be possible if renewal is underway.",
+      "basis": { "level": "reported", "sourceIds": ["s20"] }
+    },
+    {
+      "title": "Workspace admins can block your app regardless of verification",
+      "detail": "Verification does not override admin settings: Workspace admins can Block, Limit or Trust any app, so enterprise users may need their admin to allowlist your client ID.",
+      "basis": { "level": "sourced", "sourceIds": ["s6"] }
+    },
+    {
+      "title": "AI agents: MCP requirement and quota tiers from 2027",
+      "detail": "Google expects external AI agents to reach Gmail, Drive and Calendar through its MCP servers or gwscli from February 1, 2027; direct REST calls by external agents are capped at Standard Tier quotas, and Standard Tier MCP is capped at 5,000 requests/day per project per product. The addendum also bars storing certain Workspace data for long periods and scraping. How this applies to integration platforms that call REST on behalf of agents is not spelled out.",
+      "basis": { "level": "sourced", "sourceIds": ["s27", "s26"] }
+    },
+    {
+      "title": "Gmail per-user quota",
+      "detail": "Gmail API allows 6,000 quota units per user per minute and 1,200,000 per project per minute; exceeding returns 403 'User rate limit exceeded'. Use exponential backoff.",
+      "basis": { "level": "sourced", "sourceIds": ["s32"] }
+    },
+    {
+      "title": "AI training on user data needs explicit consent in the video",
+      "detail": "If Google user data is used to train AI models, the demo video must show users explicitly consenting. Nango reports generalized model training on Workspace data is refused outright.",
+      "basis": { "level": "sourced", "sourceIds": ["s1"], "note": "The 'generalized training refused' part is reported (s20)." }
+    }
+  ],
+  "blockers": [
+    {
+      "problem": "User is not a listed test user",
+      "symptom": "Red 'Access blocked' screen with Error 403: access_denied when someone outside the test list connects.",
+      "fix": "Add the account under Audience > Test users (max 100), or publish and verify the app.",
+      "basis": { "level": "reported", "sourceIds": ["s28", "s3"] }
+    },
+    {
+      "problem": "Published but unverified",
+      "symptom": "'Google hasn't verified this app' warning; users must click Advanced to continue; growth stops at 100 users.",
+      "fix": "Submit the scopes for verification, or drop to non-sensitive scopes (drive.file, gmail.labels) until approved.",
+      "basis": { "level": "sourced", "sourceIds": ["s3", "s16"] }
+    },
+    {
+      "problem": "Refresh tokens expire weekly in Testing",
+      "symptom": "invalid_grant from the token endpoint about 7 days after users connected; Composio connections need reconnecting.",
+      "fix": "Expected in Testing. Move to In production (with verification) or, for internal tools, use the Internal user type.",
+      "basis": { "level": "sourced", "sourceIds": ["s19", "s25"] }
+    },
+    {
+      "problem": "Domain not verified by a project Owner",
+      "symptom": "Verification Center flags homepage or domain ownership even though the domain shows verified in Search Console.",
+      "fix": "Verify as a Domain property (DNS TXT) using a Google account that is a project Owner, then reply to the reviewer email.",
+      "basis": { "level": "sourced", "sourceIds": ["s24"] }
+    },
+    {
+      "problem": "No word from Trust and Safety",
+      "symptom": "Review sits for weeks with no email; forum posts from autumn 2026 report 2+ months on a gmail.send review and missing CASA instruction emails.",
+      "fix": "Check every Owner/Editor inbox and spam, confirm the developer contact email, and post on Google's developer forum with the project number. There is no paid fast lane.",
+      "basis": { "level": "reported", "sourceIds": ["s22"] }
+    },
+    {
+      "problem": "Rejected justification or demo video",
+      "symptom": "Reviewer email asking to narrow scopes or re-record the video (missing consent screen, wrong language, scopes not demonstrated, client ID not visible).",
+      "fix": "Re-record following Google's video checklist, tie each scope to a shipped feature, and switch to narrower scopes (gmail.send, drive.file) where possible.",
+      "basis": { "level": "sourced", "sourceIds": ["s15", "s1"] }
+    },
+    {
+      "problem": "CASA scan findings you cannot clear",
+      "symptom": "Lab report lists open vulnerabilities; repeated scan cycles; DAST tools failing on SSO-protected apps.",
+      "fix": "Run a free SAST/DAST pre-scan, fix high and medium issues first, get lab sign-off on false positives and tell the lab about SSO in advance.",
+      "basis": { "level": "reported", "sourceIds": ["s20", "s29"] }
+    },
+    {
+      "problem": "Redirect URI mismatch",
+      "symptom": "Error 400: redirect_uri_mismatch on the Google screen.",
+      "fix": "Make the registered URI match exactly (scheme, host, path, case, trailing slash); for Composio use https://backend.composio.dev/api/v1/auth-apps/add.",
+      "basis": { "level": "sourced", "sourceIds": ["s18", "s11"] }
+    },
+    {
+      "problem": "Extra scopes on an unverified or managed app",
+      "symptom": "'App is blocked' or invalid_scope when adding scopes beyond what the OAuth app is approved for (seen with Composio managed auth).",
+      "fix": "Remove the extra scopes or move to your own OAuth app and submit those scopes for verification.",
+      "basis": { "level": "sourced", "sourceIds": ["s11", "s25"] }
+    }
+  ],
+  "composio": {
+    "managedAuth": "yes",
+    "detail": "Composio documents Composio-managed OAuth for Gmail, Google Drive and Google Calendar. Its managed Gmail config requests https://mail.google.com/ plus profile and People API read scopes; Drive requests full drive. Users see Composio's name on Google's consent screen (the Connect Link page can be white-labeled, the Google screen cannot), Google API quota is shared with other Composio customers, and scopes outside Composio's set are not available. Verification and CASA are Composio's responsibility for its own app.",
+    "whenToUseOwnApp": "Switch when you need your brand on the Google consent screen, scopes Composio's app does not request (e.g. gmail.settings.basic), your own quota, or faster polling triggers. Then you inherit verification, CASA and annual reassessment for any restricted scope, so budget weeks to months. Register https://backend.composio.dev/api/v1/auth-apps/add as the redirect URI, put the client ID and secret in a Composio auth config, and pass it via auth_configs; existing users reconnect once.",
+    "basis": { "level": "sourced", "sourceIds": ["s10", "s11", "s12", "s25"] }
+  },
+  "uncertain": [
+    "Exact Calendar scope classification per scope (e.g. calendar.app.created, calendar.events.owned, calendar.freebusy): Google's Calendar auth page does not label sensitivity; we rely on Google's sensitive-scope examples and Nylas.",
+    "How Google decides CASA Tier 2 vs Tier 3 / AL1 vs AL2 for a given app, and whether a free Tier 2 option is still offered (the FAQ mentions being 'in scope for the free Tier 2 assessment').",
+    "Current CASA prices: figures are third-party reports from 2024-2025 and may have changed.",
+    "Real review times in late 2026: forum threads suggest a backlog well beyond Google's 10-business-day and 6-week estimates.",
+    "How the February 2027 Workspace AI Tools Addendum (MCP or gwscli required for external AI agents) applies to Composio-style platforms that call Gmail/Drive/Calendar REST APIs for agents, and to their managed OAuth apps.",
+    "Whether Composio's managed Google Calendar config uses full calendar or narrower scopes (its toolkit page did not list them).",
+    "Whether adding a scope during an in-progress review restarts the review (Google's FAQ does not say)."
+  ],
+  "sources": [
+    { "id": "s1", "url": "https://support.google.com/cloud/answer/13464321", "title": "Sensitive and Restricted Scope Verification", "publisher": "Google (official)" },
+    { "id": "s2", "url": "https://support.google.com/cloud/answer/13465431", "title": "Security Assessment", "publisher": "Google (official)" },
+    { "id": "s3", "url": "https://support.google.com/cloud/answer/15549945?hl=en", "title": "Manage App Audience", "publisher": "Google (official)" },
+    { "id": "s4", "url": "https://developers.google.com/identity/protocols/oauth2/production-readiness/restricted-scope-verification", "title": "Restricted scope verification", "publisher": "Google (official)" },
+    { "id": "s5", "url": "https://support.google.com/cloud/answer/13463816?hl=en", "title": "Annual Recertification", "publisher": "Google (official)" },
+    { "id": "s6", "url": "https://developers.google.com/identity/protocols/oauth2/production-readiness/overview", "title": "Production readiness overview", "publisher": "Google (official)" },
+    { "id": "s7", "url": "https://www.switchlabs.dev/post/casa-tier-2-tier-3-security-review-providers-pricing-and-the-cheapest-option", "title": "CASA Tier 2 / Tier 3 security review providers, pricing and the cheapest option", "publisher": "Switch Labs (blog)" },
+    { "id": "s8", "url": "https://www.appdefensealliance.org/certification/authorized-labs", "title": "Authorized Labs", "publisher": "App Defense Alliance (official)" },
+    { "id": "s9", "url": "https://developers.google.com/workspace/gmail/api/auth/scopes", "title": "Choose Gmail API scopes", "publisher": "Google (official)" },
+    { "id": "s10", "url": "https://docs.composio.dev/kb/guide/platform-google-oauth", "title": "Production readiness (managed vs own OAuth app)", "publisher": "Composio (official docs)" },
+    { "id": "s11", "url": "https://docs.composio.dev/toolkits/gmail", "title": "Gmail toolkit", "publisher": "Composio (official docs)" },
+    { "id": "s12", "url": "https://composio.dev/blog/ship-gmail-integration-in-minutes", "title": "How to Ship a Gmail Integration in 30 Minutes (No Google Verification on Your End)", "publisher": "Composio (blog)" },
+    { "id": "s13", "url": "https://support.google.com/cloud/answer/13464325?hl=en", "title": "Restricted Scopes", "publisher": "Google (official)" },
+    { "id": "s14", "url": "https://developers.google.com/workspace/drive/api/guides/api-specific-auth", "title": "Choose Google Drive API scopes", "publisher": "Google (official)" },
+    { "id": "s15", "url": "https://developers.google.com/identity/protocols/oauth2/production-readiness/sensitive-scope-verification", "title": "Sensitive scope verification", "publisher": "Google (official)" },
+    { "id": "s16", "url": "https://support.google.com/cloud/answer/13463817", "title": "OAuth verification Frequently Asked Questions", "publisher": "Google (official)" },
+    { "id": "s17", "url": "https://developers.google.com/identity/protocols/oauth2/production-readiness/brand-verification", "title": "Submit for brand verification", "publisher": "Google (official)" },
+    { "id": "s18", "url": "https://developers.google.com/identity/protocols/oauth2/web-server", "title": "Using OAuth 2.0 for Web Server Applications", "publisher": "Google (official)" },
+    { "id": "s19", "url": "https://developers.google.com/identity/protocols/oauth2", "title": "Using OAuth 2.0 to Access Google APIs", "publisher": "Google (official)" },
+    { "id": "s20", "url": "https://nango.dev/docs/api-integrations/google-shared/google-security-review", "title": "Google security review", "publisher": "Nango (docs)" },
+    { "id": "s21", "url": "https://developer.nylas.com/docs/provider-guides/google/google-verification-security-assessment-guide.md", "title": "Google verification and security assessment guide", "publisher": "Nylas (docs)" },
+    { "id": "s22", "url": "https://discuss.google.dev/t/oauth-verification-gmail-send-under-review-since-early-september-2026-no-trust-safety-email-received-and-a-question-about-adding-a-scope/409025", "title": "OAuth verification gmail.send under review since early September 2026", "publisher": "Google Developer forums (community)" },
+    { "id": "s23", "url": "https://developers.googleblog.com/en/usability-and-safety-updates-to-google-auth-platform/", "title": "Usability and safety updates to Google Auth Platform", "publisher": "Google (official blog)" },
+    { "id": "s24", "url": "https://support.google.com/cloud/answer/13804266?hl=en", "title": "Examples of Common Issues (domain verification)", "publisher": "Google (official)" },
+    { "id": "s25", "url": "https://docs.composio.dev/toolkits/googledrive", "title": "Google Drive toolkit", "publisher": "Composio (official docs)" },
+    { "id": "s26", "url": "https://developers.google.com/workspace/guides/quota-usage-tiers", "title": "Quota usage tiers (Standard and Scaled)", "publisher": "Google (official)" },
+    { "id": "s27", "url": "https://developers.google.com/workspace/tools-safety", "title": "Google Workspace standardized model for agent tools and APIs", "publisher": "Google (official)" },
+    { "id": "s28", "url": "https://developer.nylas.com/docs/cookbook/use-cases/build/fix-google-access-denied/", "title": "Fix Google access_denied", "publisher": "Nylas (docs)" },
+    { "id": "s29", "url": "https://forum.bubble.io/t/google-casa-tier-2-certification/332147", "title": "Google CASA Tier 2 Certification", "publisher": "Bubble forum (community)" },
+    { "id": "s30", "url": "https://developers.google.com/terms/api-services-user-data-policy", "title": "Google API Services User Data Policy", "publisher": "Google (official)" },
+    { "id": "s31", "url": "https://accounts.google.com/.well-known/openid-configuration", "title": "Google OpenID Connect discovery document", "publisher": "Google (official)" },
+    { "id": "s32", "url": "https://developers.google.com/workspace/gmail/api/reference/quota", "title": "Gmail API usage limits", "publisher": "Google (official)" }
+  ],
+  "meta": {
+    "origin": "curated",
+    "lastVerified": "2026-12-12",
+    "reviewNotes": "Researched by a Claude agent from official Google, App Defense Alliance and Composio docs on 2026-12-12, with third-party reports (Nango, Nylas, forums) for costs and timelines; probes of the discovery document, authorize and token endpoints are noted inline. Not yet hands-on tested."
+  }
+}
